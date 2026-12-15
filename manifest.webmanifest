@@ -1,0 +1,32 @@
+{
+  "name": "Soleil — Finanças Pessoais",
+  "short_name": "Soleil",
+  "description": "Controle financeiro pessoal e empresarial: entradas, gastos em porcentagem, investimentos e balanço mensal. Um software da Elgaly Express.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#F6F1E7",
+  "theme_color": "#0D0D0D",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "images/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "images/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

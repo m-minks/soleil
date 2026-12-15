@@ -1,0 +1,939 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Soleil — Conta Financeira &amp; Patrimônio</title>
+
+  <!-- Favicons & PWA -->
+  <link rel="icon" type="image/png" href="images/soleil_O_black.png" media="(prefers-color-scheme: light)" />
+  <link rel="icon" type="image/png" href="images/soleil_O_white.png" media="(prefers-color-scheme: dark)" />
+  <link rel="icon" type="image/png" href="images/soleil_O_black.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#0D0D0D" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Soleil" />
+  <link rel="apple-touch-icon" href="images/icon-192.png" />
+
+  <!-- Tipografia Neo-Brutalista Forte -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Syne:wght@700;800&display=swap" rel="stylesheet" />
+
+  <!-- Firebase SDKs (Compat v10.8.0) -->
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-analytics-compat.js"></script>
+
+  <link rel="stylesheet" href="style.css" />
+  <script>
+    (function() {
+      try {
+        var t = localStorage.getItem('soleil_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+</head>
+<body>
+
+  <!-- ===================== TOAST & PARTICLES & TAB LOADER ===================== -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <div id="solar-burst-layer" class="solar-burst-layer" aria-hidden="true"></div>
+  <div id="tab-loader" class="tab-loader hidden" aria-live="polite" aria-busy="true">
+    <div class="tab-loader-card">
+      <div class="tab-loader-orb">
+        <img src="images/soleil_O_black.png" alt="Carregando" class="tab-loader-logo" />
+      </div>
+      <p class="tab-loader-text" id="tab-loader-text">Carregando...</p>
+    </div>
+  </div>
+
+  <!-- ===================== SPLASH SCREEN (4,5s) ===================== -->
+  <div id="boot-screen" class="boot-screen">
+    <div class="splash-simple">
+      <img src="images/soleil.png" alt="Soleil" class="splash-logo" />
+      <p class="splash-credit">Um software da <strong>ELGALY EXPRESS</strong></p>
+    </div>
+  </div>
+
+  <!-- ===================== TELA DE LOGIN (AUTH GATEWAY) ===================== -->
+  <section id="auth-screen" class="auth-screen hidden">
+    <div class="auth-sun-decor" aria-hidden="true"></div>
+    <div class="auth-card">
+      <div class="auth-top-badge">✦ FINANÇAS SIMPLES &amp; INTELIGENTES</div>
+      <div class="auth-logo-wrap">
+        <!-- Logo original em preto sobre fundo claro -->
+        <img src="images/soleil.png" alt="Logo Soleil" class="auth-logo-img" />
+      </div>
+      <h1 class="auth-title selznick-title">Seu dinheiro sob controle total.</h1>
+      <p class="auth-desc">
+        Controle entradas, gastos em porcentagem, investimentos e seu balanço mensal com visual de banco e sincronização em nuvem.
+      </p>
+
+      <div class="auth-features">
+        <span class="auth-chip chip-green">↑ Entradas &amp; Gastos</span>
+        <span class="auth-chip chip-blue">◆ Investimentos</span>
+        <span class="auth-chip chip-yellow">≋ Balanço em %</span>
+        <span class="auth-chip chip-purple">🏢 Perfil Empresarial</span>
+      </div>
+
+      <div id="file-protocol-warning" class="auth-warning hidden">
+        <strong>Atenção:</strong> Você abriu via arquivo local (<code>file://</code>). O Login do Google exige um servidor local (<code>http://localhost</code>) ou HTTPS.
+      </div>
+
+      <div id="auth-error-box" class="auth-error hidden"></div>
+
+      <button id="btn-google-login" class="btn-google-login" type="button">
+        <svg class="google-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+        </svg>
+        <span>ENTRAR COM GOOGLE</span>
+      </button>
+
+      <p class="auth-footnote">
+        Primeiro acesso? Seu cadastro da Conta Soleil abre logo após entrar.
+      </p>
+    </div>
+  </section>
+
+  <!-- ===================== ONBOARDING (PRIMEIRO CADASTRO) ===================== -->
+  <div id="modal-onboarding" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="onboarding-title">
+    <div class="modal-box modal-box-center">
+      <div class="modal-header">
+        <div>
+          <span class="onboarding-pill">PRIMEIRO ACESSO</span>
+          <h2 id="onboarding-title" class="modal-title">BEM-VINDO AO SOLEIL</h2>
+        </div>
+        <img src="images/soleil.png" alt="Soleil" class="modal-logo-mini" />
+      </div>
+
+      <form id="form-onboarding" class="modal-body">
+        <p class="onboarding-intro">
+          Personalize seu cartão Soleil e vincule a empresa onde você trabalha.
+        </p>
+
+        <!-- Preview ao vivo do Cartão Soleil -->
+        <div class="bank-card bank-card-preview">
+          <div class="bank-card-top">
+            <img src="images/soleil.png" alt="Soleil" class="bank-card-logo logo-inverted" />
+            <span class="bank-card-chip">CARTÃO SOLEIL ✦</span>
+          </div>
+          <div class="bank-card-bottom">
+            <div>
+              <p class="bank-card-holder-label">TITULAR</p>
+              <p class="bank-card-holder-name" id="onb-preview-name">Seu Nome</p>
+              <p class="bank-card-role" id="onb-preview-role">Conta Pessoal</p>
+            </div>
+            <div class="company-badge company-badge-dark">
+              <img id="onb-preview-company-logo" class="company-logo-img hidden" alt="Logo da empresa" />
+              <span id="onb-preview-company-fallback" class="company-logo-fallback">🏢</span>
+              <span id="onb-preview-company-name" class="company-badge-name">Sua Empresa</span>
+            </div>
+          </div>
+        </div>
+
+        <label class="input-label" for="onb-name">SEU NOME COMPLETO *</label>
+        <input id="onb-name" type="text" class="input-text" placeholder="Ex: Joober Silva" required />
+
+        <div class="form-row-2">
+          <div>
+            <label class="input-label" for="onb-role">OCUPAÇÃO / VÍNCULO</label>
+            <input id="onb-role" type="text" class="input-text" placeholder="Ex: Designer, CLT, MEI..." />
+          </div>
+          <div>
+            <label class="input-label" for="onb-company">NOME DA EMPRESA</label>
+            <input id="onb-company" type="text" class="input-text" placeholder="Ex: Soleil Tech" />
+          </div>
+        </div>
+
+        <label class="input-label">LOGOTIPO DA EMPRESA (FOTO PNG/JPG)</label>
+        <div class="upload-row">
+          <label class="btn-upload" for="onb-company-logo-file">
+            📷 ESCOLHER LOGO DA EMPRESA
+            <input id="onb-company-logo-file" type="file" accept="image/*" hidden />
+          </label>
+          <button type="button" id="onb-clear-logo" class="btn-clear-logo hidden">REMOVER</button>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="input-label" for="onb-initial-balance">SALDO INICIAL (R$)</label>
+            <div class="input-valor-wrapper">
+              <span class="input-prefix yellow-prefix">R$</span>
+              <input id="onb-initial-balance" type="number" class="input-valor input-valor-sm" placeholder="0,00" step="0.01" value="0" />
+            </div>
+          </div>
+          <div>
+            <label class="input-label" for="onb-budget">META DE GASTOS/MÊS (R$)</label>
+            <div class="input-valor-wrapper">
+              <span class="input-prefix green-prefix">R$</span>
+              <input id="onb-budget" type="number" class="input-valor input-valor-sm" placeholder="Opcional" step="0.01" min="0" />
+            </div>
+          </div>
+        </div>
+        <p class="field-hint">Se deixar a meta vazia, calcularemos os % com base nas suas entradas do mês.</p>
+
+        <button type="submit" class="btn-confirm btn-black-solid">CONCLUIR CADASTRO E ENTRAR →</button>
+        <button type="button" class="btn-link-muted" onclick="SoleilApp.logout()">Trocar de conta Google</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== APLICAÇÃO PRINCIPAL ===================== -->
+  <div id="app-shell" class="hidden">
+
+    <!-- ===================== HEADER ===================== -->
+    <header id="main-header">
+      <div class="header-inner">
+        <div class="logo-block" onclick="navigate('inicio')" role="button" tabindex="0" aria-label="Ir para o início">
+          <!-- Logo invertido para branco sobre o header escuro -->
+          <img src="images/soleil.png" alt="Soleil" class="header-logo-img logo-inverted" />
+        </div>
+
+        <!-- Navegação Desktop (>= 900px) -->
+        <nav class="desktop-nav" aria-label="Navegação desktop">
+          <button type="button" class="dnav-btn active" id="dnav-inicio" onclick="navigate('inicio')">Início</button>
+          <button type="button" class="dnav-btn" id="dnav-transacoes" onclick="navigate('transacoes')">Extrato</button>
+          <button type="button" class="dnav-btn" id="dnav-investimentos" onclick="navigate('investimentos')">Investimentos</button>
+          <button type="button" class="dnav-btn" id="dnav-balanco" onclick="navigate('balanco')">Balanço %</button>
+        </nav>
+
+        <div class="header-right">
+          <button type="button" class="btn-header-cta" onclick="openTransactionModal('gasto')">+ Lançar</button>
+
+          <button type="button" class="btn-icon-header" id="btn-toggle-theme" aria-label="Alternar modo claro e escuro" title="Modo Claro / Escuro">
+            <span id="theme-icon">🌙</span>
+          </button>
+
+          <button type="button" class="btn-icon-header" id="btn-toggle-privacy" aria-label="Ocultar ou mostrar valores" title="Ocultar/Mostrar saldos">
+            <span id="privacy-icon">👁</span>
+          </button>
+
+          <button type="button" class="btn-icon-header btn-help-mobile" onclick="openModal('modal-ajuda')" aria-label="Como funciona o Soleil" title="Ajuda">
+            <span>?</span>
+          </button>
+
+          <div class="saldo-pill" onclick="navigate('balanco')" role="button" tabindex="0" title="Ver balanço">
+            <span class="saldo-label">EM CONTA</span>
+            <span class="saldo-valor money-val" id="header-saldo">R$ 0,00</span>
+          </div>
+
+          <button class="btn-avatar" id="btn-perfil" type="button" aria-label="Abrir perfil e empresa">
+            <img id="header-avatar-img" class="avatar-img hidden" alt="Foto do usuário" />
+            <span id="header-avatar-initials">SO</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================== MAIN CONTENT ===================== -->
+    <main id="app-main">
+
+      <!-- ===== PÁGINA: INÍCIO (VISÃO BANCÁRIA) ===== -->
+      <section id="page-inicio" class="page active">
+
+        <!-- Saudação Solar Carismática -->
+        <div class="greeting-banner">
+          <div class="greeting-left">
+            <div class="sun-mascot" aria-hidden="true">
+              <img src="images/soleil_O_black.png" alt="" class="sun-mascot-img" />
+            </div>
+            <div>
+              <p class="greeting-sub" id="home-greeting-sub">Bom dia!</p>
+              <h1 class="greeting-title selznick-title" id="home-greeting-title">Tudo pronto no Soleil</h1>
+            </div>
+          </div>
+          <span class="mood-sticker" id="home-mood-sticker">✦ NO AZUL</span>
+        </div>
+
+        <div class="home-bento-grid">
+          <!-- COLUNA ESQUERDA (CARTÃO + AÇÕES + DIAGNÓSTICO) -->
+          <div class="home-col-left">
+
+            <!-- Cartão / Resumo Principal Estilo Nubank -->
+            <div class="bank-card" id="main-bank-card">
+              <div class="bank-card-sun-watermark" aria-hidden="true"></div>
+              <div class="bank-card-top">
+                <div class="bank-brand-row">
+                  <img src="images/soleil.png" alt="Soleil" class="bank-card-logo logo-inverted" />
+                </div>
+                <div class="bank-chip-row">
+                  <svg class="emv-chip-svg" viewBox="0 0 38 28" aria-hidden="true">
+                    <rect x="1" y="1" width="36" height="26" rx="5" fill="#FFD600" stroke="#0D0D0D" stroke-width="2"/>
+                    <path d="M13 1v26M25 1v26M1 10h12M25 10h12M1 18h12M25 18h12" stroke="#0D0D0D" stroke-width="1.8" fill="none"/>
+                  </svg>
+                  <span class="contactless-icon" aria-hidden="true">)))</span>
+                </div>
+              </div>
+
+              <div class="bank-card-balance-row">
+                <div>
+                  <p class="bank-balance-label">SALDO DISPONÍVEL</p>
+                  <p class="bank-balance-value money-val" id="card-saldo-disponivel">R$ 0,00</p>
+                </div>
+                <div class="bank-invest-mini" onclick="navigate('investimentos')" role="button" tabindex="0">
+                  <p class="bank-invest-label">INVESTIDO</p>
+                  <p class="bank-invest-val money-val" id="card-total-investido">R$ 0,00</p>
+                </div>
+              </div>
+
+              <div class="bank-card-bottom">
+                <div class="bank-holder-col">
+                  <p class="bank-card-holder-label">TITULAR</p>
+                  <p class="bank-card-holder-name" id="card-holder-name">Carregando...</p>
+                  <p class="bank-card-role" id="card-holder-role">Carteira Soleil</p>
+                </div>
+
+                <button type="button" class="company-badge company-badge-dark" onclick="openModal('modal-perfil')" title="Editar empresa e logotipo">
+                  <img id="card-company-logo" class="company-logo-img hidden" alt="Logo da empresa" />
+                  <span id="card-company-fallback" class="company-logo-fallback">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/><path d="M9 9v.01M9 13v.01M9 17v.01"/></svg>
+                  </span>
+                  <div class="company-badge-text">
+                    <span class="company-badge-sub">EMPRESA</span>
+                    <span id="card-company-name" class="company-badge-name">Configurar</span>
+                  </div>
+                </button>
+              </div>
+            </div>
+
+            <!-- Ações Rápidas Bancárias (Ícones SVG uniformes) -->
+            <div class="quick-actions-row" aria-label="Ações rápidas">
+              <button type="button" class="quick-action-btn" onclick="openTransactionModal('entrada')">
+                <span class="qa-circle qa-green">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                </span>
+                <span class="qa-label">Entrada</span>
+              </button>
+              <button type="button" class="quick-action-btn" onclick="openTransactionModal('gasto')">
+                <span class="qa-circle qa-red">
+                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></svg>
+                </span>
+                <span class="qa-label">Gasto</span>
+              </button>
+              <button type="button" class="quick-action-btn" onclick="openModal('modal-novo-invest')">
+                <span class="qa-circle qa-blue">
+                  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                </span>
+                <span class="qa-label">Investir</span>
+              </button>
+              <button type="button" class="quick-action-btn" onclick="navigate('balanco')">
+                <span class="qa-circle qa-yellow">
+                  <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M19 5 5 19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+                </span>
+                <span class="qa-label">Balanço</span>
+              </button>
+              <button type="button" class="quick-action-btn" onclick="openModal('modal-perfil')">
+                <span class="qa-circle qa-white">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>
+                </span>
+                <span class="qa-label">Empresa</span>
+              </button>
+            </div>
+
+            <!-- Painel: Como estou financeiramente? -->
+            <div class="health-card" id="health-card">
+              <div class="health-header">
+                <div>
+                  <p class="health-kicker">RAIO-X DO SEU MÊS</p>
+                  <h2 class="health-title">Como estou financeiramente?</h2>
+                </div>
+                <span class="health-score-badge" id="health-status-badge">INICIANDO</span>
+              </div>
+              <p class="health-verdict" id="health-verdict">
+                Registre seu salário ou entradas deste mês para saber exatamente quanto pode gastar por dia.
+              </p>
+              <div class="health-metrics-grid">
+                <div class="health-metric">
+                  <span class="hm-label">LIVRE / DIA</span>
+                  <strong class="hm-val money-val" id="health-daily-limit">R$ 0,00</strong>
+                </div>
+                <div class="health-metric">
+                  <span class="hm-label">GASTO DA RENDA</span>
+                  <strong class="hm-val" id="health-spent-pct">0%</strong>
+                </div>
+                <div class="health-metric">
+                  <span class="hm-label">POUPADO / INVEST.</span>
+                  <strong class="hm-val" id="health-saved-pct">0%</strong>
+                </div>
+              </div>
+            </div>
+
+          </div><!-- /.home-col-left -->
+
+          <!-- COLUNA DIREITA (RESUMO + ORÇAMENTO + % + EXTRATO) -->
+          <div class="home-col-right">
+
+            <!-- Cards de Resumo do Mês -->
+            <div class="section-header">
+              <h2 class="section-title">RESUMO DE <span id="home-month-label">DEZEMBRO</span></h2>
+              <button class="btn-ver-tudo" type="button" onclick="navigate('balanco')">BALANÇO % →</button>
+            </div>
+
+            <div class="summary-grid">
+              <div class="summary-card card-green" onclick="openTransactionModal('entrada')" role="button" tabindex="0">
+                <span class="card-icon">↑</span>
+                <div>
+                  <p class="card-label">ENTRADAS (MÊS)</p>
+                  <p class="card-value money-val" id="home-entradas">R$ 0,00</p>
+                </div>
+              </div>
+              <div class="summary-card card-red" onclick="openTransactionModal('gasto')" role="button" tabindex="0">
+                <span class="card-icon">↓</span>
+                <div>
+                  <p class="card-label">GASTOS (MÊS)</p>
+                  <p class="card-value money-val" id="home-gastos">R$ 0,00</p>
+                </div>
+              </div>
+              <div class="summary-card card-blue" onclick="navigate('investimentos')" role="button" tabindex="0">
+                <span class="card-icon">◆</span>
+                <div>
+                  <p class="card-label">APORTES (MÊS)</p>
+                  <p class="card-value money-val" id="home-invest-mes">R$ 0,00</p>
+                </div>
+              </div>
+              <div class="summary-card card-yellow" onclick="navigate('balanco')" role="button" tabindex="0">
+                <span class="card-icon">◉</span>
+                <div>
+                  <p class="card-label">SALDO DO MÊS</p>
+                  <p class="card-value money-val" id="home-saldo-mes">R$ 0,00</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Barra de Progresso do Orçamento / Renda em % -->
+            <div class="month-bar-block">
+              <div class="month-bar-header">
+                <p class="month-bar-title" id="home-budget-title">USO DO ORÇAMENTO</p>
+                <p class="month-bar-pct" id="home-budget-pct">0%</p>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="home-budget-fill" style="width: 0%;"></div>
+              </div>
+              <p class="month-bar-note" id="home-budget-note">Registre entradas e gastos para acompanhar sua % mensal.</p>
+            </div>
+
+            <!-- Top Categorias em % na Home -->
+            <div id="home-pct-preview" class="pct-section pct-preview hidden">
+              <div class="section-header" style="margin-bottom: 12px;">
+                <p class="pct-title" style="margin-bottom: 0;">GASTOS POR CATEGORIA (%)</p>
+                <button class="btn-ver-tudo" type="button" onclick="navigate('balanco')">DETALHES →</button>
+              </div>
+              <div class="pct-list" id="home-pct-list"></div>
+            </div>
+
+            <!-- Movimentação por Banco na Home -->
+            <div id="home-banks-card" class="pct-section pct-preview hidden">
+              <div class="section-header" style="margin-bottom: 12px;">
+                <p class="pct-title" style="margin-bottom: 0;">POR BANCO / CONTA</p>
+                <button class="btn-ver-tudo" type="button" onclick="navigate('transacoes')">EXTRATO →</button>
+              </div>
+              <div class="home-banks-grid" id="home-banks-grid"></div>
+            </div>
+
+            <!-- Extrato Recente -->
+            <div class="section-header">
+              <h2 class="section-title">EXTRATO RECENTE</h2>
+              <button class="btn-ver-tudo" type="button" onclick="navigate('transacoes')">VER TUDO →</button>
+            </div>
+            <div class="transaction-list" id="home-recent-list">
+              <div class="empty-state">Nenhuma movimentação ainda. Use os botões acima para registrar!</div>
+            </div>
+
+          </div><!-- /.home-col-right -->
+        </div><!-- /.home-bento-grid -->
+
+      </section>
+
+      <!-- ===== PÁGINA: EXTRATO / TRANSAÇÕES ===== -->
+      <section id="page-transacoes" class="page">
+        <div class="page-header-inner">
+          <h2 class="page-title">EXTRATO</h2>
+          <div class="page-actions">
+            <button class="btn-action btn-green" type="button" onclick="openTransactionModal('entrada')">+ ENTRADA</button>
+            <button class="btn-action btn-red" type="button" onclick="openTransactionModal('gasto')">+ GASTO</button>
+          </div>
+        </div>
+
+        <!-- Controle de Mês e Busca -->
+        <div class="tx-controls-bar">
+          <div class="month-selector">
+            <button class="month-nav" type="button" onclick="changeMonth(-1)" aria-label="Mês anterior">‹</button>
+            <span id="tx-month-display">DEZ / 2026</span>
+            <button class="month-nav" type="button" onclick="changeMonth(1)" aria-label="Próximo mês">›</button>
+          </div>
+          <button type="button" id="btn-toggle-all-months" class="filter-btn" onclick="toggleAllMonthsFilter()">
+            VER TODOS OS MESES
+          </button>
+        </div>
+
+        <input id="tx-search" type="search" class="input-text tx-search-input" placeholder="Buscar por descrição ou categoria..." oninput="renderTransactionsPage()" />
+
+        <!-- Filtros por Tipo -->
+        <div class="filter-row">
+          <button class="filter-btn active" type="button" onclick="setFilter(this,'todos')">TODOS</button>
+          <button class="filter-btn" type="button" onclick="setFilter(this,'entrada')">ENTRADAS</button>
+          <button class="filter-btn" type="button" onclick="setFilter(this,'gasto')">GASTOS</button>
+          <button class="filter-btn" type="button" onclick="setFilter(this,'invest')">INVESTIMENTOS</button>
+        </div>
+
+        <!-- Resumo do Filtro -->
+        <div class="tx-totals-strip">
+          <span>Entradas: <strong class="text-green money-val" id="tx-sum-in">R$ 0,00</strong></span>
+          <span>Gastos: <strong class="text-red money-val" id="tx-sum-out">R$ 0,00</strong></span>
+          <span>Invest.: <strong class="text-blue money-val" id="tx-sum-inv">R$ 0,00</strong></span>
+        </div>
+
+        <div class="transaction-list" id="lista-transacoes"></div>
+      </section>
+
+      <!-- ===== PÁGINA: INVESTIMENTOS ===== -->
+      <section id="page-investimentos" class="page">
+        <div class="page-header-inner">
+          <h2 class="page-title">INVESTIMENTOS</h2>
+          <button class="btn-action btn-blue" type="button" onclick="openModal('modal-novo-invest')">+ APORTE</button>
+        </div>
+
+        <div class="invest-layout-grid">
+          <div class="invest-summary">
+            <div class="invest-total-card">
+              <p class="invest-label">PATRIMÔNIO TOTAL INVESTIDO</p>
+              <p class="invest-total-value money-val" id="invest-patrimonio-total">R$ 0,00</p>
+              <p class="invest-growth" id="invest-patrimonio-yield">Aplicado: R$ 0,00 · Rendimento: R$ 0,00</p>
+            </div>
+          </div>
+
+          <div class="invest-list" id="invest-list">
+            <div class="empty-state">Você ainda não cadastrou nenhum investimento. Toque em <strong>+ APORTE</strong> para começar!</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== PÁGINA: BALANÇO MENSAL & % ===== -->
+      <section id="page-balanco" class="page">
+        <div class="page-header-inner">
+          <h2 class="page-title">BALANÇO MENSAL</h2>
+          <div class="month-selector">
+            <button class="month-nav" type="button" onclick="changeMonth(-1)" aria-label="Mês anterior">‹</button>
+            <span id="month-display">DEZ / 2026</span>
+            <button class="month-nav" type="button" onclick="changeMonth(1)" aria-label="Próximo mês">›</button>
+          </div>
+        </div>
+
+        <div class="balanco-layout-grid">
+          <div class="balanco-col-left">
+            <!-- Resultado do Mês -->
+            <div class="balanco-result-card">
+              <div class="balanco-top-row">
+                <p class="balanco-result-label">RESULTADO LÍQUIDO DO MÊS</p>
+                <span class="mood-sticker mood-sticker-dark" id="balanco-mood-sticker">✦ EQUILIBRADO</span>
+              </div>
+              <p class="balanco-result-value green money-val" id="balanco-result-value">R$ 0,00</p>
+              <p class="balanco-result-sub" id="balanco-result-sub">Registre entradas e gastos para ver o fechamento do mês.</p>
+              <div class="balanco-kpis">
+                <div class="balanco-kpi">
+                  <span>ENTRADAS</span>
+                  <strong class="text-green money-val" id="balanco-kpi-in">R$ 0,00</strong>
+                </div>
+                <div class="balanco-kpi">
+                  <span>GASTOS</span>
+                  <strong class="text-red money-val" id="balanco-kpi-out">R$ 0,00</strong>
+                </div>
+                <div class="balanco-kpi">
+                  <span>APORTES</span>
+                  <strong class="text-blue money-val" id="balanco-kpi-inv">R$ 0,00</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Fluxo em Porcentagem (Comprometimento da Renda) -->
+            <div class="pct-section">
+              <p class="pct-title">DIVISÃO DA SUA RENDA NO MÊS (%)</p>
+              <div class="stacked-pct-bar" id="balanco-stacked-bar">
+                <div class="stacked-seg seg-out" id="seg-out" style="width: 0%;"></div>
+                <div class="stacked-seg seg-inv" id="seg-inv" style="width: 0%;"></div>
+                <div class="stacked-seg seg-free" id="seg-free" style="width: 100%;"></div>
+              </div>
+              <div class="stacked-legend">
+                <span><i class="legend-dot seg-out"></i> Gastos: <strong id="leg-out-pct">0%</strong></span>
+                <span><i class="legend-dot seg-inv"></i> Investimentos: <strong id="leg-inv-pct">0%</strong></span>
+                <span><i class="legend-dot seg-free"></i> Livre: <strong id="leg-free-pct">0%</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="balanco-col-right">
+            <!-- Gráfico de Barras 6 Meses -->
+            <div class="balanco-chart-block">
+              <p class="chart-title">HISTÓRICO DOS ÚLTIMOS 6 MESES (SALDO)</p>
+              <div class="bar-chart" id="balanco-bar-chart"></div>
+            </div>
+
+            <!-- Distribuição de Gastos em % -->
+            <div class="pct-section">
+              <p class="pct-title">ONDE SEU DINHEIRO ESTÁ INDO (% DOS GASTOS)</p>
+              <div class="pct-list" id="balanco-pct-list">
+                <div class="empty-state">Sem gastos registrados neste mês.</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- ===================== BOTTOM NAV ===================== -->
+    <nav class="bottom-nav" id="bottom-nav" aria-label="Navegação principal">
+      <button class="nav-btn active" type="button" onclick="navigate('inicio')" id="nav-inicio">
+        <span class="nav-icon">⌂</span>
+        <span class="nav-label">INÍCIO</span>
+      </button>
+      <button class="nav-btn" type="button" onclick="navigate('transacoes')" id="nav-transacoes">
+        <span class="nav-icon">⇅</span>
+        <span class="nav-label">EXTRATO</span>
+      </button>
+      <button class="nav-btn nav-btn-center" type="button" onclick="openTransactionModal('gasto')" aria-label="Novo lançamento rápido">
+        <span class="nav-center-icon">+</span>
+      </button>
+      <button class="nav-btn" type="button" onclick="navigate('investimentos')" id="nav-investimentos">
+        <span class="nav-icon">◆</span>
+        <span class="nav-label">INVEST.</span>
+      </button>
+      <button class="nav-btn" type="button" onclick="navigate('balanco')" id="nav-balanco">
+        <span class="nav-icon">≋</span>
+        <span class="nav-label">BALANÇO</span>
+      </button>
+    </nav>
+
+    <!-- ===================== BOTÃO FLUTUANTE DE AJUDA (PC) ===================== -->
+    <button type="button" id="btn-help-fab" class="btn-help-fab" onclick="openModal('modal-ajuda')" aria-label="Como funciona o Soleil" title="Como funciona o Soleil">?</button>
+
+  </div><!-- /#app-shell -->
+
+  <!-- ===================== MODAL: NOVO LANÇAMENTO (GASTO / ENTRADA) ===================== -->
+  <div class="modal-overlay" id="modal-tx" role="dialog" aria-modal="true" aria-labelledby="modal-tx-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-tx-title">↓ REGISTRAR GASTO</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modal-tx')" aria-label="Fechar">✕</button>
+      </div>
+
+      <!-- Alternador rápido Gasto / Entrada -->
+      <div class="tx-type-tabs">
+        <button type="button" id="tab-tx-gasto" class="tx-tab-btn active-red" onclick="switchTxModalType('gasto')">↓ GASTO</button>
+        <button type="button" id="tab-tx-entrada" class="tx-tab-btn" onclick="switchTxModalType('entrada')">↑ ENTRADA</button>
+      </div>
+
+      <form id="form-tx" class="modal-body">
+        <label class="input-label" for="tx-amount">VALOR *</label>
+        <div class="input-valor-wrapper">
+          <span class="input-prefix" id="tx-prefix">R$</span>
+          <input id="tx-amount" type="number" class="input-valor" placeholder="0,00" step="0.01" min="0.01" required />
+        </div>
+
+        <label class="input-label" for="tx-desc">DESCRIÇÃO *</label>
+        <input id="tx-desc" type="text" class="input-text" placeholder="Ex: Supermercado, Aluguel..." required />
+
+        <label class="input-label">CATEGORIA *</label>
+        <div class="category-grid" id="tx-category-grid"></div>
+
+        <label class="input-label" id="tx-bank-label">DE QUAL BANCO SAIU? *</label>
+        <div class="bank-selector-grid" id="tx-bank-grid"></div>
+
+        <label class="input-label">FORMA DE PAGAMENTO</label>
+        <div class="method-row" id="tx-method-row">
+          <button type="button" class="method-pill selected" data-method="Pix" onclick="selectMethod(this)">⚡ Pix</button>
+          <button type="button" class="method-pill" data-method="Débito" onclick="selectMethod(this)">💳 Débito</button>
+          <button type="button" class="method-pill" data-method="Crédito" onclick="selectMethod(this)">💳 Crédito</button>
+          <button type="button" class="method-pill" data-method="Dinheiro" onclick="selectMethod(this)">💵 Dinheiro</button>
+          <button type="button" class="method-pill" data-method="Boleto" onclick="selectMethod(this)">📄 Boleto</button>
+          <button type="button" class="method-pill" data-method="Transferência" onclick="selectMethod(this)">🏦 Transf.</button>
+        </div>
+
+        <label class="input-label" for="tx-date">DATA *</label>
+        <input id="tx-date" type="date" class="input-text" required />
+
+        <button type="submit" id="tx-submit-btn" class="btn-confirm btn-red-solid">REGISTRAR GASTO ↓</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: DETALHES DO LANÇAMENTO ===================== -->
+  <div class="modal-overlay" id="modal-tx-detail" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-box modal-box-center">
+      <div class="modal-header">
+        <div>
+          <span class="onboarding-pill" id="detail-type-pill">LANÇAMENTO</span>
+          <h3 class="modal-title" id="detail-title">DETALHES DO EXTRATO</h3>
+        </div>
+        <button class="modal-close" type="button" onclick="closeModal('modal-tx-detail')" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="detail-amount-box" id="detail-amount-box">
+          <span class="detail-amount-label">VALOR</span>
+          <p class="detail-amount-val money-val" id="detail-amount-val">R$ 0,00</p>
+          <p class="detail-desc-text" id="detail-desc-text">—</p>
+        </div>
+
+        <div class="detail-info-grid">
+          <div class="detail-info-cell">
+            <span class="detail-cell-label">BANCO / CONTA</span>
+            <div class="detail-bank-row" id="detail-bank-row">—</div>
+          </div>
+          <div class="detail-info-cell">
+            <span class="detail-cell-label">FORMA</span>
+            <strong class="detail-cell-val" id="detail-method-val">—</strong>
+          </div>
+          <div class="detail-info-cell">
+            <span class="detail-cell-label">CATEGORIA</span>
+            <strong class="detail-cell-val" id="detail-cat-val">—</strong>
+          </div>
+          <div class="detail-info-cell">
+            <span class="detail-cell-label">DATA</span>
+            <strong class="detail-cell-val" id="detail-date-val">—</strong>
+          </div>
+        </div>
+
+        <div class="detail-impact-box" id="detail-impact-box">
+          Representa <strong>0%</strong> do total deste mês.
+        </div>
+
+        <button type="button" id="detail-delete-btn" class="btn-confirm btn-red-solid">EXCLUIR LANÇAMENTO 🗑</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: NOVO INVESTIMENTO / APORTE ===================== -->
+  <div class="modal-overlay" id="modal-novo-invest" role="dialog" aria-modal="true" aria-labelledby="modal-inv-title">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-inv-title">◆ NOVO APORTE</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modal-novo-invest')" aria-label="Fechar">✕</button>
+      </div>
+      <form id="form-invest" class="modal-body">
+        <div id="existing-invest-wrap" class="hidden">
+          <label class="input-label" for="inv-existing-select">APORTAR EM ATIVO EXISTENTE OU CRIAR NOVO</label>
+          <select id="inv-existing-select" class="input-text" onchange="onSelectExistingInvest()">
+            <option value="">+ Criar novo investimento</option>
+          </select>
+        </div>
+
+        <div id="inv-new-fields">
+          <label class="input-label" for="inv-name">NOME DO INVESTIMENTO *</label>
+          <input id="inv-name" type="text" class="input-text" placeholder="Ex: CDB XP, Tesouro Selic..." />
+
+          <label class="input-label" style="margin-top: 8px; display: block;">TIPO *</label>
+          <div class="category-grid" id="inv-type-grid" style="margin-top: 4px;">
+            <button type="button" class="cat-btn selected" data-cat="Renda Fixa" onclick="selectCat(this)">🏛 Renda Fixa</button>
+            <button type="button" class="cat-btn" data-cat="Renda Variável" onclick="selectCat(this)">📊 Renda Variável</button>
+            <button type="button" class="cat-btn" data-cat="FII" onclick="selectCat(this)">🏢 FII</button>
+            <button type="button" class="cat-btn" data-cat="Cripto" onclick="selectCat(this)">₿ Cripto</button>
+            <button type="button" class="cat-btn" data-cat="Internacional" onclick="selectCat(this)">🌍 Internacional</button>
+            <button type="button" class="cat-btn" data-cat="Outros" onclick="selectCat(this)">✦ Outros</button>
+          </div>
+
+          <div class="form-row-2" style="margin-top: 8px;">
+            <div>
+              <label class="input-label" for="inv-yield">RENTABILIDADE (OPCIONAL)</label>
+              <input id="inv-yield" type="text" class="input-text" placeholder="Ex: 110% CDI" />
+            </div>
+            <div>
+              <label class="input-label" for="inv-goal">META TOTAL (R$)</label>
+              <div class="input-valor-wrapper">
+                <span class="input-prefix blue-prefix">R$</span>
+                <input id="inv-goal" type="number" class="input-valor input-valor-sm" placeholder="10000" step="0.01" min="0" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <label class="input-label" for="inv-amount">VALOR DO APORTE *</label>
+        <div class="input-valor-wrapper">
+          <span class="input-prefix blue-prefix">R$</span>
+          <input id="inv-amount" type="number" class="input-valor" placeholder="0,00" step="0.01" min="0.01" required />
+        </div>
+
+        <label class="input-label" for="inv-date">DATA DO APORTE</label>
+        <input id="inv-date" type="date" class="input-text" required />
+
+        <label class="checkbox-row">
+          <input id="inv-debit-balance" type="checkbox" checked />
+          <span>Registrar também no extrato do mês e descontar do saldo disponível</span>
+        </label>
+
+        <button type="submit" class="btn-confirm btn-blue-solid">REGISTRAR APORTE ◆</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: ATUALIZAR VALOR DO INVESTIMENTO ===================== -->
+  <div class="modal-overlay" id="modal-edit-invest" role="dialog" aria-modal="true">
+    <div class="modal-box modal-box-center">
+      <div class="modal-header">
+        <h3 class="modal-title" id="edit-inv-title">✎ ATUALIZAR ATIVO</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modal-edit-invest')" aria-label="Fechar">✕</button>
+      </div>
+      <form id="form-edit-invest" class="modal-body">
+        <input type="hidden" id="edit-inv-id" />
+        <label class="input-label" for="edit-inv-current">VALOR ATUAL DE MERCADO (R$)</label>
+        <div class="input-valor-wrapper">
+          <span class="input-prefix blue-prefix">R$</span>
+          <input id="edit-inv-current" type="number" class="input-valor" step="0.01" min="0" required />
+        </div>
+        <label class="input-label" for="edit-inv-goal">META (R$)</label>
+        <div class="input-valor-wrapper">
+          <span class="input-prefix yellow-prefix">R$</span>
+          <input id="edit-inv-goal" type="number" class="input-valor input-valor-sm" step="0.01" min="0" />
+        </div>
+        <button type="submit" class="btn-confirm btn-blue-solid">SALVAR ATUALIZAÇÃO</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: PERFIL & EMPRESA ===================== -->
+  <div class="modal-overlay" id="modal-perfil" role="dialog" aria-modal="true" aria-labelledby="modal-perfil-title">
+    <div class="modal-box modal-box-center">
+      <div class="modal-header">
+        <h3 class="modal-title" id="modal-perfil-title">⚙ CONTA &amp; EMPRESA</h3>
+        <button class="modal-close" type="button" onclick="closeModal('modal-perfil')" aria-label="Fechar">✕</button>
+      </div>
+      <form id="form-perfil" class="modal-body">
+        <div class="profile-google-bar">
+          <img id="prof-google-photo" class="profile-google-img hidden" alt="Foto Google" />
+          <div>
+            <p class="profile-google-label">CONECTADO VIA GOOGLE</p>
+            <p class="profile-google-email" id="prof-google-email">—</p>
+          </div>
+          <button type="button" class="btn-logout-mini" onclick="SoleilApp.logout()">SAIR</button>
+        </div>
+
+        <label class="input-label" for="prof-name">SEU NOME *</label>
+        <input id="prof-name" type="text" class="input-text" required />
+
+        <div class="form-row-2">
+          <div>
+            <label class="input-label" for="prof-role">OCUPAÇÃO / VÍNCULO</label>
+            <input id="prof-role" type="text" class="input-text" placeholder="Ex: CLT, MEI..." />
+          </div>
+          <div>
+            <label class="input-label" for="prof-company">EMPRESA QUE TRABALHA</label>
+            <input id="prof-company" type="text" class="input-text" placeholder="Ex: Acme Corp" />
+          </div>
+        </div>
+
+        <label class="input-label">LOGOTIPO DA EMPRESA</label>
+        <div class="company-edit-preview">
+          <img id="prof-company-logo-preview" class="company-logo-preview-img hidden" alt="Preview logo empresa" />
+          <span id="prof-company-logo-empty" class="company-logo-preview-empty">Sem logotipo</span>
+          <div class="upload-row" style="flex:1;">
+            <label class="btn-upload" for="prof-company-logo-file">
+              📷 ALTERAR LOGO
+              <input id="prof-company-logo-file" type="file" accept="image/*" hidden />
+            </label>
+            <button type="button" id="prof-clear-logo" class="btn-clear-logo hidden">REMOVER</button>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="input-label" for="prof-initial-balance">SALDO INICIAL (R$)</label>
+            <div class="input-valor-wrapper">
+              <span class="input-prefix yellow-prefix">R$</span>
+              <input id="prof-initial-balance" type="number" class="input-valor input-valor-sm" step="0.01" />
+            </div>
+          </div>
+          <div>
+            <label class="input-label" for="prof-budget">META DE GASTOS/MÊS (R$)</label>
+            <div class="input-valor-wrapper">
+              <span class="input-prefix green-prefix">R$</span>
+              <input id="prof-budget" type="number" class="input-valor input-valor-sm" step="0.01" min="0" placeholder="Opcional" />
+            </div>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-confirm btn-black-solid">SALVAR ALTERAÇÕES ✓</button>
+        <button type="button" id="btn-install-pwa" class="btn-install-pwa hidden" onclick="SoleilApp.installPWA()">📲 INSTALAR SOLEIL NO CELULAR / PC</button>
+        <button type="button" class="btn-link-muted" onclick="closeModal('modal-perfil'); openModal('modal-ajuda');">Como funciona o Soleil (?)</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL: GUIA / COMO FUNCIONA ===================== -->
+  <div class="modal-overlay" id="modal-ajuda" role="dialog" aria-modal="true" aria-labelledby="modal-ajuda-title">
+    <div class="modal-box modal-box-center modal-box-wide">
+      <div class="modal-header">
+        <div>
+          <span class="onboarding-pill">GUIA RÁPIDO</span>
+          <h3 class="modal-title" id="modal-ajuda-title">COMO O SOLEIL FUNCIONA</h3>
+        </div>
+        <button class="modal-close" type="button" onclick="closeModal('modal-ajuda')" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="onboarding-intro">Cada bloco do Soleil foi feito para você enxergar seu dinheiro com clareza, sem complicação:</p>
+
+        <div class="help-cards-grid">
+          <div class="help-item-card">
+            <div class="help-item-head">
+              <span class="help-badge chip-yellow">💳 CARTÃO</span>
+              <h4>Saldo Disponível</h4>
+            </div>
+            <p>Mostra quanto você tem livre na conta hoje: <strong>Saldo Inicial + Entradas − Gastos − Aportes</strong>. Toque no ícone de olho (<strong>👁</strong>) no topo para esconder seus valores em público.</p>
+          </div>
+
+          <div class="help-item-card">
+            <div class="help-item-head">
+              <span class="help-badge chip-green">☀ RAIO-X</span>
+              <h4>Como estou financeiramente?</h4>
+            </div>
+            <p>Divide seu saldo disponível pelos dias que faltam no mês para calcular o <strong>Livre / Dia</strong> — assim você sabe quanto pode gastar por dia sem faltar dinheiro no fim do mês.</p>
+          </div>
+
+          <div class="help-item-card">
+            <div class="help-item-head">
+              <span class="help-badge chip-red">⇅ EXTRATO</span>
+              <h4>Entradas &amp; Gastos</h4>
+            </div>
+            <p>Registre seu salário, freelas e compras pelo botão <strong>+</strong>. No Extrato você filtra por mês, busca por nome e pode apagar qualquer lançamento errado.</p>
+          </div>
+
+          <div class="help-item-card">
+            <div class="help-item-head">
+              <span class="help-badge chip-blue">◆ INVESTIR</span>
+              <h4>Investimentos &amp; Metas</h4>
+            </div>
+            <p>Cadastre suas reservas (CDB, Tesouro, Caixinhas, Ações) e faça novos aportes. Você pode atualizar o valor de mercado quando render e acompanhar a barra de <strong>% da sua meta</strong>.</p>
+          </div>
+
+          <div class="help-item-card">
+            <div class="help-item-head">
+              <span class="help-badge chip-purple">≋ BALANÇO %</span>
+              <h4>Balanço Mensal &amp; Categorias</h4>
+            </div>
+            <p>Mostra o fechamento de cada mês, a divisão da sua renda (Gastos vs Investido vs Livre), o histórico de 6 meses e <strong>quanto % foi para cada categoria</strong>.</p>
+          </div>
+
+          <div class="help-item-card">
+            <div class="help-item-head">
+              <span class="help-badge chip-yellow">⚙ CONTA</span>
+              <h4>Empresa, Tema &amp; Privacidade</h4>
+            </div>
+            <p>Toque no seu avatar ou no crachá da empresa para editar seu vínculo, logotipo, saldo inicial ou meta mensal. Use o botão <strong>🌙 / ☀️</strong> no topo para trocar entre modo claro e escuro.</p>
+          </div>
+        </div>
+
+        <button type="button" class="btn-confirm btn-black-solid" onclick="closeModal('modal-ajuda')">ENTENDI, BORA CONTROLAR! ✓</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="firebase-service.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
