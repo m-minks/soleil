@@ -142,6 +142,18 @@
         <label class="input-label" for="onb-name">SEU NOME COMPLETO *</label>
         <input id="onb-name" type="text" class="input-text" placeholder="Ex: Joober Silva" required />
 
+        <label class="input-label">SUA FOTO DE PERFIL (OPCIONAL)</label>
+        <div class="company-edit-preview">
+          <img id="onb-avatar-preview" class="company-logo-preview-img" alt="Sua foto de perfil" />
+          <div class="upload-row" style="flex:1;">
+            <label class="btn-upload" for="onb-avatar-file">
+              📷 ESCOLHER FOTO
+              <input id="onb-avatar-file" type="file" accept="image/*" hidden />
+            </label>
+            <button type="button" id="onb-clear-avatar" class="btn-clear-logo hidden">USAR DO GOOGLE</button>
+          </div>
+        </div>
+
         <div class="form-row-2">
           <div>
             <label class="input-label" for="onb-role">OCUPAÇÃO / VÍNCULO</label>
@@ -180,8 +192,104 @@
         </div>
         <p class="field-hint">Se deixar a meta vazia, calcularemos os % com base nas suas entradas do mês.</p>
 
+        <!-- Soleil Fortknox no Cadastro -->
+        <div class="fortknox-box">
+          <div class="fortknox-box-head">
+            <span class="help-badge chip-yellow">🔐 SOLEIL FORTKNOX</span>
+            <p class="fortknox-box-sub">Crie seu PIN de 4 dígitos para proteger o acesso à conta.</p>
+          </div>
+          <div class="form-row-2">
+            <div>
+              <label class="input-label" for="onb-pin">PIN (4 DÍGITOS) *</label>
+              <input id="onb-pin" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" class="input-text pin-input-field" placeholder="••••" required />
+            </div>
+            <div>
+              <label class="input-label" for="onb-pin-confirm">CONFIRMAR PIN *</label>
+              <input id="onb-pin-confirm" type="password" inputmode="numeric" maxlength="4" pattern="[0-9]{4}" class="input-text pin-input-field" placeholder="••••" required />
+            </div>
+          </div>
+        </div>
+
         <button type="submit" class="btn-confirm btn-black-solid">CONCLUIR CADASTRO E ENTRAR →</button>
         <button type="button" class="btn-link-muted" onclick="SoleilApp.logout()">Trocar de conta Google</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================== TELA DE BLOQUEIO: SOLEIL FORTKNOX ===================== -->
+  <section id="fortknox-screen" class="auth-screen hidden" aria-label="Soleil Fortknox">
+    <div class="fortknox-card">
+      <div class="fortknox-top-row">
+        <span class="auth-top-badge" style="margin-bottom:0;">🔐 SOLEIL FORTKNOX</span>
+        <img src="images/soleil_O_black.png" alt="Soleil" class="fortknox-mark" />
+      </div>
+
+      <div class="fortknox-user-row">
+        <img id="fk-user-avatar" class="fortknox-avatar hidden" alt="Foto do usuário" />
+        <span id="fk-user-initials" class="fortknox-avatar-fallback">SO</span>
+        <div>
+          <p class="fortknox-greeting">Cofre Protegido</p>
+          <h2 class="fortknox-username" id="fk-user-name">Titular Soleil</h2>
+        </div>
+      </div>
+
+      <p class="fortknox-prompt">Digite seu PIN de 4 dígitos para desbloquear</p>
+
+      <div class="pin-dots-row" id="fk-pin-dots" aria-label="PIN digitado">
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+        <span class="pin-dot"></span>
+      </div>
+
+      <p class="fortknox-error hidden" id="fk-error">PIN incorreto. Tente novamente.</p>
+
+      <div class="pin-keypad" role="group" aria-label="Teclado numérico">
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('1')">1</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('2')">2</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('3')">3</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('4')">4</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('5')">5</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('6')">6</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('7')">7</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('8')">8</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('9')">9</button>
+        <button type="button" class="pin-key pin-key-action" onclick="Fortknox.clearPin()">LIMPAR</button>
+        <button type="button" class="pin-key" onclick="Fortknox.pressDigit('0')">0</button>
+        <button type="button" class="pin-key pin-key-action" onclick="Fortknox.backspace()" aria-label="Apagar">⌫</button>
+      </div>
+
+      <button type="button" class="btn-link-muted" onclick="SoleilApp.logout()">Esqueci meu PIN / Trocar conta Google</button>
+    </div>
+  </section>
+
+  <!-- ===================== MODAL: CONFIGURAR / ALTERAR PIN FORTKNOX ===================== -->
+  <div class="modal-overlay" id="modal-fortknox-setup" role="dialog" aria-modal="true" aria-labelledby="fk-setup-title">
+    <div class="modal-box modal-box-center">
+      <div class="modal-header">
+        <div>
+          <span class="onboarding-pill chip-yellow">🔐 SEGURANÇA</span>
+          <h3 class="modal-title" id="fk-setup-title">SOLEIL FORTKNOX</h3>
+        </div>
+        <button class="modal-close hidden" id="fk-setup-close-btn" type="button" onclick="closeModal('modal-fortknox-setup')" aria-label="Fechar">✕</button>
+      </div>
+      <form id="form-fortknox-setup" class="modal-body" novalidate>
+        <p class="onboarding-intro" id="fk-setup-desc">
+          Proteja sua conta financeira criando um PIN pessoal de <strong>4 dígitos numéricos</strong>.
+        </p>
+
+        <div class="form-row-2">
+          <div>
+            <label class="input-label" for="fk-new-pin">PIN (4 DÍGITOS) *</label>
+            <input id="fk-new-pin" type="password" inputmode="numeric" maxlength="4" class="input-text pin-input-field" placeholder="••••" required />
+          </div>
+          <div>
+            <label class="input-label" for="fk-new-pin-confirm">CONFIRMAR PIN *</label>
+            <input id="fk-new-pin-confirm" type="password" inputmode="numeric" maxlength="4" class="input-text pin-input-field" placeholder="••••" required />
+          </div>
+        </div>
+
+        <button type="submit" class="btn-confirm btn-black-solid">SALVAR PIN FORTKNOX 🔐</button>
       </form>
     </div>
   </div>
@@ -210,10 +318,6 @@
 
           <button type="button" class="btn-icon-header" id="btn-toggle-theme" aria-label="Alternar modo claro e escuro" title="Modo Claro / Escuro">
             <span id="theme-icon">🌙</span>
-          </button>
-
-          <button type="button" class="btn-icon-header" id="btn-toggle-privacy" aria-label="Ocultar ou mostrar valores" title="Ocultar/Mostrar saldos">
-            <span id="privacy-icon">👁</span>
           </button>
 
           <button type="button" class="btn-icon-header btn-help-mobile" onclick="openModal('modal-ajuda')" aria-label="Como funciona o Soleil" title="Ajuda">
@@ -276,7 +380,12 @@
               <div class="bank-card-balance-row">
                 <div>
                   <p class="bank-balance-label">SALDO DISPONÍVEL</p>
-                  <p class="bank-balance-value money-val" id="card-saldo-disponivel">R$ 0,00</p>
+                  <div class="bank-balance-inline">
+                    <p class="bank-balance-value money-val" id="card-saldo-disponivel">R$ 0,00</p>
+                    <button type="button" class="btn-eye-balance" id="btn-toggle-privacy" aria-label="Ocultar ou mostrar valores" title="Ocultar/Mostrar valores">
+                      <span id="privacy-icon">👁</span>
+                    </button>
+                  </div>
                 </div>
                 <div class="bank-invest-mini" onclick="navigate('investimentos')" role="button" tabindex="0">
                   <p class="bank-invest-label">INVESTIDO</p>
@@ -631,7 +740,7 @@
         <button type="button" id="tab-tx-entrada" class="tx-tab-btn" onclick="switchTxModalType('entrada')">↑ ENTRADA</button>
       </div>
 
-      <form id="form-tx" class="modal-body">
+      <form id="form-tx" class="modal-body" novalidate>
         <label class="input-label" for="tx-amount">VALOR *</label>
         <div class="input-valor-wrapper">
           <span class="input-prefix" id="tx-prefix">R$</span>
@@ -817,6 +926,19 @@
         <label class="input-label" for="prof-name">SEU NOME *</label>
         <input id="prof-name" type="text" class="input-text" required />
 
+        <label class="input-label">SUA FOTO DE PERFIL</label>
+        <div class="company-edit-preview">
+          <img id="prof-avatar-preview" class="company-logo-preview-img hidden" alt="Preview foto de perfil" />
+          <span id="prof-avatar-empty" class="company-logo-preview-empty">Foto Google</span>
+          <div class="upload-row" style="flex:1;">
+            <label class="btn-upload" for="prof-avatar-file">
+              📷 TROCAR FOTO
+              <input id="prof-avatar-file" type="file" accept="image/*" hidden />
+            </label>
+            <button type="button" id="prof-clear-avatar" class="btn-clear-logo hidden">USAR DO GOOGLE</button>
+          </div>
+        </div>
+
         <div class="form-row-2">
           <div>
             <label class="input-label" for="prof-role">OCUPAÇÃO / VÍNCULO</label>
@@ -854,6 +976,20 @@
             <div class="input-valor-wrapper">
               <span class="input-prefix green-prefix">R$</span>
               <input id="prof-budget" type="number" class="input-valor input-valor-sm" step="0.01" min="0" placeholder="Opcional" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Segurança Soleil Fortknox no Perfil -->
+        <div class="fortknox-box">
+          <div class="fortknox-profile-row">
+            <div>
+              <span class="help-badge chip-yellow">🔐 SOLEIL FORTKNOX</span>
+              <p class="fortknox-box-sub" id="prof-fortknox-status">PIN de 4 dígitos ativo</p>
+            </div>
+            <div class="fortknox-profile-actions">
+              <button type="button" class="btn-mini" onclick="Fortknox.openSetup(true)">✎ ALTERAR PIN</button>
+              <button type="button" id="btn-lock-now" class="btn-mini" onclick="Fortknox.lockNow()">🔒 BLOQUEAR</button>
             </div>
           </div>
         </div>

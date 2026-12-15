@@ -96,8 +96,29 @@ const State = {
   txModalType: 'gasto',
   privacyMasked: localStorage.getItem('soleil_privacy') === '1',
   pendingOnbLogo: null,
-  pendingProfLogo: null
+  pendingProfLogo: null,
+  pendingOnbAvatar: null,
+  pendingProfAvatar: null,
+  fortknoxUnlocked: false,
+  fortknoxAllowClose: false
 };
+
+async function hashPin(uid, pin) {
+  const input = `soleil-fortknox:${uid}:${pin}`;
+  if (window.crypto && window.crypto.subtle) {
+    const data = new TextEncoder().encode(input);
+    const hashBuf = await window.crypto.subtle.digest('SHA-256', data);
+    return Array.from(new Uint8Array(hashBuf))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+  }
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `fk_${(h >>> 0).toString(16)}`;
+}
 
 // ─── UTILITÁRIOS ───
 function escapeHtml(str) {
@@ -312,8 +333,9 @@ function openModal(id) {
 }
 
 function closeModal(id) {
-  // Não permite fechar onboarding sem concluir cadastro
+  // Não permite fechar onboarding ou setup obrigatório do Fortknox
   if (id === 'modal-onboarding') return;
+  if (id === 'modal-fortknox-setup' && !State.fortknoxAllowClose) return;
   const modal = document.getElementById(id);
   if (modal) {
     modal.classList.remove('open');
@@ -321,21 +343,17 @@ function closeModal(id) {
   }
 }
 
-// Fecha modais ao clicar fora (exceto onboarding)
+// Fecha modais ao clicar fora (exceto obrigatórios)
 document.addEventListener('click', (e) => {
-  if (e.target.classList.contains('modal-overlay') && e.target.id !== 'modal-onboarding') {
-    e.target.classList.remove('open');
-    document.body.style.overflow = '';
+  if (e.target.classList.contains('modal-overlay')) {
+    closeModal(e.target.id);
   }
 });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     document.querySelectorAll('.modal-overlay.open').forEach((m) => {
-      if (m.id !== 'modal-onboarding') {
-        m.classList.remove('open');
-        document.body.style.overflow = '';
-      }
+      closeModal(m.id);
     });
   }
 });
@@ -550,7 +568,7 @@ function renderHeaderAndBankCard(summary) {
   document.getElementById('header-saldo').textContent = formatBRL(summary.accountBalance);
   const avatarImg = document.getElementById('header-avatar-img');
   const avatarInitials = document.getElementById('header-avatar-initials');
-  const photo = State.user.photoURL || p.photoURL;
+  const photo = p.customPhotoURL || State.user.photoURL || p.photoURL;
   if (photo) {
     avatarImg.src = photo;
     avatarImg.classList.remove('hidden');
@@ -1126,11 +1144,14 @@ function openOnboardingModal() {
   const p = State.profile || {};
 
   State.pendingOnbLogo = p.companyLogo || null;
+  State.pendingOnbAvatar = p.customPhotoURL || null;
   document.getElementById('onb-name').value = p.displayName || user.displayName || '';
   document.getElementById('onb-role').value = p.roleOrAccountType || '';
   document.getElementById('onb-company').value = p.companyName || '';
   document.getElementById('onb-initial-balance').value = p.initialBalance != null ? p.initialBalance : 0;
   document.getElementById('onb-budget').value = p.monthlyBudget || '';
+  document.getElementById('onb-pin').value = '';
+  document.getElementById('onb-pin-confirm').value = '';
 
   updateOnboardingPreview();
   document.getElementById('modal-onboarding').classList.add('open');
@@ -1139,12 +1160,18 @@ function openOnboardingModal() {
 
 function updateOnboardingPreview() {
   const name = document.getElementById('onb-name').value.trim() || 'Seu Nome';
-  const role = document.getElementById('onb-role').value.trim() || 'Conta Digital Soleil';
+  const role = document.getElementById('onb-role').value.trim() || 'Carteira Soleil';
   const company = document.getElementById('onb-company').value.trim() || 'Sua Empresa';
 
   document.getElementById('onb-preview-name').textContent = name;
   document.getElementById('onb-preview-role').textContent = role;
   document.getElementById('onb-preview-company-name').textContent = company;
+
+  const avatarPrev = document.getElementById('onb-avatar-preview');
+  const clearAvatarBtn = document.getElementById('onb-clear-avatar');
+  const avatarSrc = State.pendingOnbAvatar || (State.user && State.user.photoURL) || 'images/soleil_O_black.png';
+  if (avatarPrev) avatarPrev.src = avatarSrc;
+  if (clearAvatarBtn) clearAvatarBtn.classList.toggle('hidden', !State.pendingOnbAvatar);
 
   const logoImg = document.getElementById('onb-preview-company-logo');
   const logoFallback = document.getElementById('onb-preview-company-fallback');
@@ -1168,6 +1195,7 @@ function populateProfileModal() {
   const u = State.user;
 
   State.pendingProfLogo = p.companyLogo || null;
+  State.pendingProfAvatar = p.customPhotoURL || null;
 
   const photoEl = document.getElementById('prof-google-photo');
   if (u && u.photoURL) {
@@ -1184,7 +1212,30 @@ function populateProfileModal() {
   document.getElementById('prof-initial-balance').value = Number(p.initialBalance || 0);
   document.getElementById('prof-budget').value = p.monthlyBudget ? Number(p.monthlyBudget) : '';
 
+  const fkStatus = document.getElementById('prof-fortknox-status');
+  const lockBtn = document.getElementById('btn-lock-now');
+  if (fkStatus) fkStatus.textContent = p.pinHash ? 'PIN de 4 dígitos ativo' : 'PIN não configurado';
+  if (lockBtn) lockBtn.classList.toggle('hidden', !p.pinHash);
+
+  refreshProfAvatarPreview();
   refreshProfLogoPreview();
+}
+
+function refreshProfAvatarPreview() {
+  const img = document.getElementById('prof-avatar-preview');
+  const empty = document.getElementById('prof-avatar-empty');
+  const clearBtn = document.getElementById('prof-clear-avatar');
+  const previewSrc = State.pendingProfAvatar || (State.user && State.user.photoURL) || '';
+
+  if (previewSrc) {
+    img.src = previewSrc;
+    img.classList.remove('hidden');
+    empty.classList.add('hidden');
+  } else {
+    img.classList.add('hidden');
+    empty.classList.remove('hidden');
+  }
+  clearBtn.classList.toggle('hidden', !State.pendingProfAvatar);
 }
 
 function refreshProfLogoPreview() {
@@ -1286,6 +1337,153 @@ function toggleTheme() {
   applyTheme(current === 'dark' ? 'light' : 'dark');
 }
 
+// ─── SOLEIL FORTKNOX (PIN 4 DÍGITOS) ───
+const Fortknox = {
+  entered: '',
+  attempts: 0,
+  lockedUntil: 0,
+
+  showLockScreen() {
+    const screen = document.getElementById('fortknox-screen');
+    const appShell = document.getElementById('app-shell');
+    if (appShell) appShell.classList.add('hidden');
+    document.getElementById('modal-onboarding').classList.remove('open');
+    document.getElementById('modal-fortknox-setup').classList.remove('open');
+
+    const p = State.profile || {};
+    const u = State.user || {};
+    const name = p.displayName || u.displayName || 'Titular Soleil';
+    const photo = p.customPhotoURL || p.photoURL || u.photoURL;
+
+    document.getElementById('fk-user-name').textContent = name;
+    const avatarImg = document.getElementById('fk-user-avatar');
+    const avatarFallback = document.getElementById('fk-user-initials');
+    if (photo) {
+      avatarImg.src = photo;
+      avatarImg.classList.remove('hidden');
+      avatarFallback.classList.add('hidden');
+    } else {
+      avatarImg.classList.add('hidden');
+      avatarFallback.classList.remove('hidden');
+      avatarFallback.textContent = name.slice(0, 2).toUpperCase();
+    }
+
+    this.entered = '';
+    this.hideError();
+    this.renderDots();
+    screen.classList.remove('hidden');
+  },
+
+  hideLockScreen() {
+    document.getElementById('fortknox-screen').classList.add('hidden');
+  },
+
+  renderDots() {
+    const dots = document.querySelectorAll('#fk-pin-dots .pin-dot');
+    dots.forEach((d, idx) => d.classList.toggle('filled', idx < this.entered.length));
+  },
+
+  showError(msg) {
+    const el = document.getElementById('fk-error');
+    const dotsRow = document.getElementById('fk-pin-dots');
+    if (el) {
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+    if (dotsRow) {
+      dotsRow.classList.remove('shake');
+      void dotsRow.offsetWidth;
+      dotsRow.classList.add('shake');
+    }
+  },
+
+  hideError() {
+    const el = document.getElementById('fk-error');
+    if (el) el.classList.add('hidden');
+  },
+
+  pressDigit(digit) {
+    if (Date.now() < this.lockedUntil) {
+      const secs = Math.ceil((this.lockedUntil - Date.now()) / 1000);
+      this.showError(`Muitas tentativas. Aguarde ${secs}s.`);
+      return;
+    }
+    if (this.entered.length >= 4) return;
+    this.hideError();
+    this.entered += String(digit);
+    this.renderDots();
+
+    if (this.entered.length === 4) {
+      this.verifyPin();
+    }
+  },
+
+  backspace() {
+    if (this.entered.length === 0) return;
+    this.entered = this.entered.slice(0, -1);
+    this.renderDots();
+  },
+
+  clearPin() {
+    this.entered = '';
+    this.hideError();
+    this.renderDots();
+  },
+
+  async verifyPin() {
+    if (!State.user || !State.profile || !State.profile.pinHash) return;
+    const candidateHash = await hashPin(State.user.uid, this.entered);
+
+    if (candidateHash === State.profile.pinHash) {
+      this.attempts = 0;
+      this.entered = '';
+      State.fortknoxUnlocked = true;
+      this.hideLockScreen();
+      document.getElementById('app-shell').classList.remove('hidden');
+      renderAll();
+      spawnSolarBurst(['#FFD600', '#00B865']);
+    } else {
+      this.attempts++;
+      this.entered = '';
+      this.renderDots();
+      if (this.attempts >= 5) {
+        this.lockedUntil = Date.now() + 15000;
+        this.attempts = 0;
+        this.showError('5 erros seguidos. Cofre pausado por 15s.');
+      } else {
+        this.showError(`PIN incorreto (${this.attempts}/5).`);
+      }
+    }
+  },
+
+  openSetup(allowClose = true) {
+    State.fortknoxAllowClose = allowClose;
+    const closeBtn = document.getElementById('fk-setup-close-btn');
+    if (closeBtn) closeBtn.classList.toggle('hidden', !allowClose);
+
+    const desc = document.getElementById('fk-setup-desc');
+    if (desc) {
+      desc.innerHTML = allowClose
+        ? 'Digite um novo PIN pessoal de <strong>4 dígitos numéricos</strong> para o Soleil Fortknox.'
+        : 'Sua conta ainda não tem PIN. Crie um PIN de <strong>4 dígitos numéricos</strong> para proteger o acesso ao seu Soleil.';
+    }
+
+    document.getElementById('fk-new-pin').value = '';
+    document.getElementById('fk-new-pin-confirm').value = '';
+    if (allowClose) closeModal('modal-perfil');
+    document.getElementById('modal-fortknox-setup').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    setTimeout(() => document.getElementById('fk-new-pin').focus(), 140);
+  },
+
+  lockNow() {
+    closeModal('modal-perfil');
+    State.fortknoxUnlocked = false;
+    this.showLockScreen();
+    showToast('Soleil Fortknox bloqueado 🔒', 'info');
+  }
+};
+
 // ─── CONTROLADOR PRINCIPAL & EVENTOS ───
 const SoleilApp = {
   splashElapsed: false,
@@ -1325,11 +1523,14 @@ const SoleilApp = {
         State.user = null;
         State.profile = null;
         State.profileLoaded = false;
+        State.fortknoxUnlocked = false;
         State.transactions = [];
         State.investments = [];
         FirebaseService.clearListeners();
 
         document.getElementById('app-shell').classList.add('hidden');
+        document.getElementById('fortknox-screen').classList.add('hidden');
+        document.getElementById('modal-fortknox-setup').classList.remove('open');
         document.getElementById('modal-onboarding').classList.remove('open');
         document.getElementById('auth-screen').classList.remove('hidden');
         return;
@@ -1349,9 +1550,22 @@ const SoleilApp = {
 
         if (!profile || !profile.onboardingComplete) {
           document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('fortknox-screen').classList.add('hidden');
           openOnboardingModal();
+        } else if (!profile.pinHash) {
+          document.getElementById('modal-onboarding').classList.remove('open');
+          document.getElementById('app-shell').classList.add('hidden');
+          document.getElementById('fortknox-screen').classList.add('hidden');
+          Fortknox.openSetup(false);
+        } else if (!State.fortknoxUnlocked) {
+          document.getElementById('modal-onboarding').classList.remove('open');
+          document.getElementById('modal-fortknox-setup').classList.remove('open');
+          document.body.style.overflow = '';
+          Fortknox.showLockScreen();
         } else {
           document.getElementById('modal-onboarding').classList.remove('open');
+          document.getElementById('modal-fortknox-setup').classList.remove('open');
+          Fortknox.hideLockScreen();
           document.body.style.overflow = '';
           document.getElementById('app-shell').classList.remove('hidden');
           renderAll();
@@ -1367,8 +1581,9 @@ const SoleilApp = {
       },
       onError: (err) => {
         console.error('Erro Firestore:', err);
+        State.listenersNeedReattach = true;
         if (err && err.code === 'permission-denied') {
-          showToast('Permissão negada no Firestore. Verifique as regras do banco.', 'error');
+          showToast('Permissão negada no Firestore. Publique as Regras e recarregue (F5).', 'error');
         } else {
           showToast('Erro de sincronização com o banco.', 'error');
         }
@@ -1384,7 +1599,9 @@ const SoleilApp = {
 
   registerPWA() {
     if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
-      navigator.serviceWorker.register('./sw.js').catch((err) => {
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        reg.update();
+      }).catch((err) => {
         console.warn('SW registro:', err);
       });
     }
@@ -1477,7 +1694,38 @@ const SoleilApp = {
       updateOnboardingPreview();
     });
 
-    // Submit Onboarding (Primeiro Cadastro)
+    // Teclado físico para Soleil Fortknox quando bloqueado
+    document.addEventListener('keydown', (e) => {
+      const fkScreen = document.getElementById('fortknox-screen');
+      if (!fkScreen || fkScreen.classList.contains('hidden')) return;
+      if (/^[0-9]$/.test(e.key)) {
+        e.preventDefault();
+        Fortknox.pressDigit(e.key);
+      } else if (e.key === 'Backspace') {
+        e.preventDefault();
+        Fortknox.backspace();
+      }
+    });
+
+    // Foto de perfil no Onboarding
+    document.getElementById('onb-avatar-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        State.pendingOnbAvatar = await compressImageFile(file, 220);
+        updateOnboardingPreview();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('onb-clear-avatar').addEventListener('click', () => {
+      State.pendingOnbAvatar = null;
+      document.getElementById('onb-avatar-file').value = '';
+      updateOnboardingPreview();
+    });
+
+    // Submit Onboarding (Primeiro Cadastro + PIN Fortknox 4 dígitos)
     document.getElementById('form-onboarding').addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!State.user) return;
@@ -1488,26 +1736,98 @@ const SoleilApp = {
         return;
       }
 
+      const pin = document.getElementById('onb-pin').value.trim();
+      const pinConfirm = document.getElementById('onb-pin-confirm').value.trim();
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('O PIN Soleil Fortknox deve ter exatamente 4 números.', 'error');
+        document.getElementById('onb-pin').focus();
+        return;
+      }
+      if (pin !== pinConfirm) {
+        showToast('Os dois PINs digitados não conferem.', 'error');
+        document.getElementById('onb-pin-confirm').focus();
+        return;
+      }
+
+      const pinHash = await hashPin(State.user.uid, pin);
       const payload = {
         uid: State.user.uid,
         email: State.user.email || '',
         photoURL: State.user.photoURL || '',
+        customPhotoURL: State.pendingOnbAvatar || '',
         displayName,
-        roleOrAccountType: document.getElementById('onb-role').value.trim() || 'Conta Digital Soleil',
+        roleOrAccountType: document.getElementById('onb-role').value.trim() || 'Carteira Soleil',
         companyName: document.getElementById('onb-company').value.trim(),
         companyLogo: State.pendingOnbLogo || '',
         initialBalance: Number(document.getElementById('onb-initial-balance').value || 0),
         monthlyBudget: Number(document.getElementById('onb-budget').value || 0),
+        pinHash,
+        fortknoxEnabled: true,
         onboardingComplete: true
       };
 
+      State.fortknoxUnlocked = true;
       try {
         await FirebaseService.saveProfile(State.user.uid, payload);
         spawnSolarBurst();
-        showToast('Bem-vindo(a) ao Soleil! Conta criada.', 'success');
+        showToast('Bem-vindo(a) ao Soleil! Fortknox ativado 🔐', 'success');
       } catch (err) {
         showToast(`Erro ao salvar cadastro: ${err.message}`, 'error');
       }
+    });
+
+    // Configurar / Alterar PIN Soleil Fortknox
+    document.getElementById('form-fortknox-setup').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!State.user) return;
+
+      const pin = document.getElementById('fk-new-pin').value.trim();
+      const pinConfirm = document.getElementById('fk-new-pin-confirm').value.trim();
+
+      if (!/^\d{4}$/.test(pin)) {
+        showToast('O PIN precisa ter exatamente 4 dígitos numéricos.', 'error');
+        document.getElementById('fk-new-pin').focus();
+        return;
+      }
+      if (pin !== pinConfirm) {
+        showToast('A confirmação do PIN não confere.', 'error');
+        document.getElementById('fk-new-pin-confirm').focus();
+        return;
+      }
+
+      const pinHash = await hashPin(State.user.uid, pin);
+      State.fortknoxUnlocked = true;
+      document.getElementById('modal-fortknox-setup').classList.remove('open');
+      document.body.style.overflow = '';
+
+      try {
+        await FirebaseService.saveProfile(State.user.uid, {
+          pinHash,
+          fortknoxEnabled: true
+        });
+        spawnSolarBurst(['#FFD600', '#00B865']);
+        showToast('PIN Soleil Fortknox salvo com sucesso! 🔐', 'success');
+      } catch (err) {
+        showToast(`Erro ao salvar PIN: ${err.message}`, 'error');
+      }
+    });
+
+    // Foto de perfil no modal de Perfil
+    document.getElementById('prof-avatar-file').addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        State.pendingProfAvatar = await compressImageFile(file, 220);
+        refreshProfAvatarPreview();
+      } catch (err) {
+        showToast(err.message, 'error');
+      }
+    });
+
+    document.getElementById('prof-clear-avatar').addEventListener('click', () => {
+      State.pendingProfAvatar = null;
+      document.getElementById('prof-avatar-file').value = '';
+      refreshProfAvatarPreview();
     });
 
     // Logo no modal de Perfil
@@ -1534,6 +1854,7 @@ const SoleilApp = {
       if (!State.user) return;
       const payload = {
         displayName: document.getElementById('prof-name').value.trim(),
+        customPhotoURL: State.pendingProfAvatar || '',
         roleOrAccountType: document.getElementById('prof-role').value.trim() || 'Carteira Pessoal',
         companyName: document.getElementById('prof-company').value.trim(),
         companyLogo: State.pendingProfLogo || '',
@@ -1553,10 +1874,14 @@ const SoleilApp = {
     // Submit Transação (Gasto / Entrada — fecha imediatamente ao concluir)
     document.getElementById('form-tx').addEventListener('submit', async (e) => {
       e.preventDefault();
-      if (!State.user) return;
+      if (!State.user) {
+        showToast('Faça login com o Google primeiro.', 'error');
+        return;
+      }
 
-      const txType = State.txModalType;
-      const amount = Number(document.getElementById('tx-amount').value);
+      const txType = State.txModalType || 'gasto';
+      const rawAmount = document.getElementById('tx-amount').value;
+      const amount = parseFloat(String(rawAmount || '').replace(',', '.'));
       const description = document.getElementById('tx-desc').value.trim();
       const date = document.getElementById('tx-date').value || todayISO();
       const selectedCatBtn = document.querySelector('#tx-category-grid .cat-btn.selected');
@@ -1568,8 +1893,15 @@ const SoleilApp = {
       const selectedMethodBtn = document.querySelector('#tx-method-row .method-pill.selected');
       const paymentMethod = (selectedMethodBtn && selectedMethodBtn.dataset.method) || 'Pix';
 
-      if (!amount || amount <= 0 || !description) {
-        showToast('Preencha valor e descrição válidos.', 'error');
+      if (!Number.isFinite(amount) || amount <= 0) {
+        showToast('Digite um valor maior que zero.', 'error');
+        document.getElementById('tx-amount').focus();
+        return;
+      }
+
+      if (!description) {
+        showToast('Digite uma descrição para o lançamento.', 'error');
+        document.getElementById('tx-desc').focus();
         return;
       }
 
@@ -1590,7 +1922,7 @@ const SoleilApp = {
       try {
         await FirebaseService.addTransaction(State.user.uid, {
           type: txType,
-          amount,
+          amount: Number(amount.toFixed(2)),
           description,
           category,
           categoryIcon,
@@ -1600,9 +1932,19 @@ const SoleilApp = {
           date,
           monthKey: date.slice(0, 7)
         });
+
+        if (State.listenersNeedReattach) {
+          State.listenersNeedReattach = false;
+          SoleilApp.startListening(State.user.uid);
+        }
+
         showToast(txType === 'entrada' ? 'Entrada registrada! ↑' : 'Gasto registrado! ↓', 'success');
       } catch (err) {
-        showToast(`Erro ao salvar: ${err.message}`, 'error');
+        console.error('Erro addTransaction:', err);
+        const msg = err && err.code === 'permission-denied'
+          ? 'Firestore bloqueou o registro (permission-denied). Publique as regras!'
+          : `Erro ao salvar: ${err.message}`;
+        showToast(msg, 'error');
       }
     });
 

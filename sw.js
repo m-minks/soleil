@@ -3,7 +3,7 @@
    Cache inteligente para shell local sem interferir no Firebase
    ============================================================ */
 
-const CACHE_NAME = 'soleil-pwa-v1';
+const CACHE_NAME = 'soleil-pwa-v3';
 const STATIC_ASSETS = [
   './',
   './index.html',
